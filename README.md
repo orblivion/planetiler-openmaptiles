@@ -34,6 +34,53 @@ available options.
 - For bigger bays whose label points show above Z9, centerline is used for Z9+
 - MVT IDs encoded as `{ID} * 10 + {1 for OSM nodes, 2 for OSM ways, 3 for OSM relations, 0 for any other source}` by default
 
+## Low-zoom / z6 extracts
+
+Some deployments only serve z0-z6 tiles and let the client overzoom them. Features whose normal `minzoom` is above 6
+would otherwise be missing entirely. The `--low-zoom-profile` argument loads a YAML file that overrides per-layer
+`minzoom`, pixel size, and a few related options without changing the defaults for a normal build.
+
+For IIAB's world map use:
+
+```bash
+# Builds z0-z6 using config/low-zoom-z6.yml
+AREA=planet DOWNLOAD=true scripts/build-z6.sh
+
+# Or run directly
+java -jar target/*with-deps.jar \
+  --force --download --area=planet \
+  --maxzoom=6 \
+  --low-zoom-profile=config/low-zoom-z6.yml
+```
+
+`scripts/build-z6.sh` keeps `--render-maxzoom` above `--maxzoom` (default 14). This is intentional: Planetiler treats
+the render maxzoom as the level where it keeps extra detail for overzooming. If you set `--render-maxzoom=6`, z6
+actually gets *more* geometry detail and larger tiles. To simplify further, raise `--simplify-tolerance` (for example
+`0.25`) and/or `--min-feature-size`.
+
+The profile is a nested YAML mapping flattened to dot-separated keys. For example:
+
+```yaml
+landcover:
+  minzoom: 6
+landuse:
+  class:
+    industrial:
+      minzoom: 6
+      min_pixel_size: 1
+place:
+  minzoom:
+    city: 6
+transportation:
+  minzoom:
+    primary: 6
+    rail_main: 6
+```
+
+See [config/low-zoom-z6.yml](config/low-zoom-z6.yml) for the full list. Keys that no layer reads have no effect, so
+use the layer source files as the reference when adding new ones. Without `--low-zoom-profile`, the profile is empty and
+output is unchanged.
+
 ## Customizing
 
 If you want to exclude layers or only include certain layers, then run the project
