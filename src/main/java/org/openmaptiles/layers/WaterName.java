@@ -53,6 +53,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListMap;
 import org.locationtech.jts.geom.Geometry;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -94,10 +95,12 @@ public class WaterName implements
   // may be updated concurrently by multiple threads
   private final ConcurrentSkipListMap<String, NaturalEarthRegion> importantMarinePoints = new ConcurrentSkipListMap<>();
   private final Stats stats;
+  private final LowZoomConfig lowZoom;
 
   public WaterName(Translations translations, PlanetilerConfig config, Stats stats) {
     this.translations = translations;
     this.stats = stats;
+    this.lowZoom = LowZoomConfig.get(config);
   }
 
   @Override
@@ -210,7 +213,7 @@ public class WaterName implements
         .putAttrs(OmtLanguageUtils.getNames(source.tags(), translations))
         .setAttr(Fields.CLASS, clazz)
         .setAttr(Fields.INTERMITTENT, element.isIntermittent() ? 1 : 0)
-        .setMinZoom(minZoom); // This is something I tried playing with for osm z6. I think it didn't really help in the end.
+        .setMinZoom(minZoom);
     }
   }
 
@@ -234,13 +237,12 @@ public class WaterName implements
         // prefer lake centerline if it exists, but point will be also used if minzoom below 9 is calculated from area
         // note: Here we're diverging from OpenMapTiles: For bays with minzoom (based on area) point is used between
         // minzoom and Z8 and for Z9+ centerline is used, while OpenMaptiles sticks with points.
-        setupOsmWaterPolygonFeature(
+        var centerlineLabel = setupOsmWaterPolygonFeature(
           element, features.geometry(LAYER_NAME, centerlineGeometry), clazz, minzoomCL);
-            // Remove the pixel min size limitations for line labels in osm z6. The
-            // front end seems to hide it anyway if it's too zoomed out, so perhaps
-            // this was just for saving size anyway? Or maybe for some styles (which
-            // we don't use) it's a problem.
-            // .setMinPixelSizeBelowZoom(13, 6d * element.name().length());
+        double perCharacter = lowZoom.getDouble("water_name.centerline_min_pixel_size_per_char", 6d);
+        if (perCharacter > 0) {
+          centerlineLabel.setMinPixelSizeBelowZoom(13, perCharacter * element.name().length());
+        }
       }
 
       int minzoom = place != null && SEA_OR_OCEAN_PLACE.contains(place) ? MINZOOM_SEA_AND_OCEAN : MINZOOM_LAKE;
@@ -250,13 +252,10 @@ public class WaterName implements
         int maxzoom = centerlineGeometry != null ? minzoomCL - 1 : 14;
         setupOsmWaterPolygonFeature(element, features.pointOnSurface(LAYER_NAME), clazz, minzoom)
           .setMaxZoom(maxzoom)
-          // Show a label if a water feature covers at least 1/4 of a tile or z14+
-          //
-          // If we want to show more lake point labels, we can reduce the minPixelSize (second argument) to 2. The
-          // problem is that they show up too early. So on the front end, we could distinguish based on "class"="lake" vs
-          // not, set the lakes to minzoom 9. The hypothetical problem would be very large lakes that we want to show
-          // before zoom 9. But, I think that they tend to have centerlines anyway so they wouldn't be handled here anyway.
-          .setMinPixelSizeBelowZoom(13, 128);
+          // Show a label if a water feature covers at least 1/4 of a tile or z14+. The low-zoom
+          // profile can lower this to show more lake labels at the cost of earlier labels.
+          .setMinPixelSizeBelowZoom(13,
+            lowZoom.getDouble("water_name.lake_point_min_pixel_size", 128d));
       }
     }
   }
@@ -268,7 +267,7 @@ public class WaterName implements
       .setBufferPixels(BUFFER_SIZE)
       .putAttrs(OmtLanguageUtils.getNames(element.source().tags(), translations))
       .setAttr(Fields.INTERMITTENT, element.isIntermittent() ? 1 : 0)
-      .setMinZoom(minzoom); // This is something I tried playing with for osm z6. I think it didn't really help in the end.
+      .setMinZoom(minzoom);
     return output;
   }
 

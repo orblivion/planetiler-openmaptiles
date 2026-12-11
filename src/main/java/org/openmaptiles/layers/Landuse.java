@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 
@@ -91,7 +92,11 @@ public class Landuse implements
     FieldValues.CLASS_NEIGHBOURHOOD
   );
 
-  public Landuse(Translations translations, PlanetilerConfig config, Stats stats) {}
+  private final LowZoomConfig lowZoom;
+
+  public Landuse(Translations translations, PlanetilerConfig config, Stats stats) {
+    this.lowZoom = LowZoomConfig.get(config);
+  }
 
   @Override
   public void processNaturalEarth(String table, SourceFeature feature, FeatureCollector features) {
@@ -120,14 +125,22 @@ public class Landuse implements
       }
       var feature = features.polygon(LAYER_NAME).setBufferPixels(BUFFER_SIZE)
         .setAttr(Fields.CLASS, clazz)
-        .setMinZoom(Z6_CLASSES.contains(clazz) ? 6 : 9);
+        .setMinZoom(lowZoom.getInt("landuse.class." + clazz + ".minzoom", Z6_CLASSES.contains(clazz) ? 6 : 9));
       if (FieldValues.CLASS_RESIDENTIAL.equals(clazz)) {
         feature
-          .setMinPixelSize(0.1)
-          .setPixelTolerance(0.25);
+          .setMinPixelSize(lowZoom.getDouble("landuse.class.residential.min_pixel_size", 0.1))
+          .setPixelTolerance(lowZoom.getDouble("landuse.class.residential.pixel_tolerance", 0.25));
       } else {
-        feature
-          .setMinPixelSizeOverrides(MIN_PIXEL_SIZE_THRESHOLDS);
+        Double minPixelSize = lowZoom.getDouble("landuse.class." + clazz + ".min_pixel_size");
+        if (minPixelSize == null) {
+          feature.setMinPixelSizeOverrides(MIN_PIXEL_SIZE_THRESHOLDS);
+        } else {
+          feature.setMinPixelSize(minPixelSize);
+        }
+        Double pixelTolerance = lowZoom.getDouble("landuse.class." + clazz + ".pixel_tolerance");
+        if (pixelTolerance != null) {
+          feature.setPixelTolerance(pixelTolerance);
+        }
       }
     }
   }
