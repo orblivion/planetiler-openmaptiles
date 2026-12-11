@@ -69,6 +69,7 @@ import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.locationtech.jts.geom.Point;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -119,6 +120,7 @@ public class Place implements
   ), 0);
   private final Translations translations;
   private final Stats stats;
+  private final LowZoomConfig lowZoom;
   // spatial indexes for joining natural earth place labels with their corresponding points
   // from openstreetmap
   private PolygonIndex<NaturalEarthRegion> countries = PolygonIndex.create();
@@ -128,6 +130,7 @@ public class Place implements
   public Place(Translations translations, PlanetilerConfig config, Stats stats) {
     this.translations = translations;
     this.stats = stats;
+    this.lowZoom = LowZoomConfig.get(config);
   }
 
   /** Returns the portion of the world that {@code squareMeters} covers where 1 is the entire planet. */
@@ -346,9 +349,11 @@ public class Place implements
 
     int minzoom = rank != null && rank == 1 ? 2 :
       rank != null && rank <= 8 ? Math.max(3, rank - 1) :
-      placeType.ordinal() <= PlaceType.TOWN.ordinal() ? 7 :
-      placeType.ordinal() <= PlaceType.VILLAGE.ordinal() ? 8 :
-      placeType.ordinal() <= PlaceType.SUBURB.ordinal() ? 11 : 14;
+      placeType == PlaceType.CITY ? lowZoom.getInt("place.minzoom.city", 7) :
+      placeType == PlaceType.TOWN ? lowZoom.getInt("place.minzoom.town", 7) :
+      placeType.ordinal() <= PlaceType.VILLAGE.ordinal() ? lowZoom.getInt("place.minzoom.village", 8) :
+      placeType.ordinal() <= PlaceType.SUBURB.ordinal() ? lowZoom.getInt("place.minzoom.suburb", 11) :
+      lowZoom.getInt("place.minzoom.other", 14);
 
     var feature = features.point(LAYER_NAME).setBufferPixels(BUFFER_SIZE)
       .putAttrs(OmtLanguageUtils.getNames(element.source().tags(), translations))

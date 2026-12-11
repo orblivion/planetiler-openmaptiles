@@ -63,6 +63,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -117,6 +118,7 @@ public class TransportationName implements
   private final boolean sizeForShield;
   private final boolean limitMerge;
   private final PlanetilerConfig config;
+  private final LowZoomConfig lowZoom;
   private final boolean minorRefs;
   private Transportation transportation;
   private final LongByteMap motorwayJunctionHighwayClasses = Hppc.newLongByteHashMap();
@@ -126,6 +128,7 @@ public class TransportationName implements
   public TransportationName(Translations translations, PlanetilerConfig config, Stats stats) {
     this.config = config;
     this.translations = translations;
+    this.lowZoom = LowZoomConfig.get(config);
     this.brunnel = config.arguments().getBoolean(
       "transportation_name_brunnel",
       "transportation_name layer: set to false to omit brunnel and help merge long highways",
@@ -204,7 +207,7 @@ public class TransportationName implements
           .setAttr(Fields.SUBCLASS, subclass)
           .setAttr(Fields.LAYER, nullIfLong(element.layer(), 0))
           .setSortKeyDescending(element.zOrder())
-          .setMinZoom(10);
+          .setMinZoom(lowZoom.getInt("transportation_name.minzoom.junction", 10));
       }
     }
   }
@@ -243,9 +246,10 @@ public class TransportationName implements
     boolean isLink = Transportation.isLink(highway);
     String baseClass = highwayClass.replace("_construction", "");
 
-    int minzoom = FieldValues.CLASS_TRUNK.equals(baseClass) ? 8 :
-      FieldValues.CLASS_MOTORWAY.equals(baseClass) ? 6 :
-      isLink ? 13 : 12; // fallback - get from line minzoom, but floor at 12
+    int minzoom = FieldValues.CLASS_TRUNK.equals(baseClass) ? lowZoom.getInt("transportation_name.minzoom.trunk", 8) :
+      FieldValues.CLASS_MOTORWAY.equals(baseClass) ? lowZoom.getInt("transportation_name.minzoom.motorway", 6) :
+      isLink ? lowZoom.getInt("transportation_name.minzoom.link", 13) :
+      lowZoom.getInt("transportation_name.minzoom.other", 12); // fallback - floor at other-zoom
 
     // inherit min zoom threshold from visible road, and ensure we never show a label on a road that's not visible yet.
     minzoom = Math.max(minzoom, transportation.getMinzoom(element, highwayClass));
@@ -322,7 +326,7 @@ public class TransportationName implements
         .setAttr(Fields.SUBCLASS, element.aerialway())
         .setMinPixelSize(0)
         .setSortKey(element.zOrder())
-        .setMinZoom(12);
+        .setMinZoom(lowZoom.getInt("transportation_name.minzoom.aerialway", 12));
     }
   }
 
@@ -336,7 +340,7 @@ public class TransportationName implements
         .setAttr(Fields.CLASS, element.shipway())
         .setMinPixelSize(0)
         .setSortKey(element.zOrder())
-        .setMinZoom(12);
+        .setMinZoom(lowZoom.getInt("transportation_name.minzoom.shipway", 12));
     }
   }
 

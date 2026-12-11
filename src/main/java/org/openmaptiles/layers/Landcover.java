@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 
@@ -87,9 +88,11 @@ public class Landcover implements
     FieldValues.SUBCLASS_FOREST
   );
   private final MultiExpression.Index<String> classMapping;
+  private final LowZoomConfig lowZoom;
 
   public Landcover(Translations translations, PlanetilerConfig config, Stats stats) {
     this.classMapping = FieldMappings.Class.index();
+    this.lowZoom = LowZoomConfig.get(config);
   }
 
   private String getClassFromSubclass(String subclass) {
@@ -131,7 +134,7 @@ public class Landcover implements
         .setAttr(Fields.CLASS, clazz)
         .setAttr(Fields.SUBCLASS, subclass)
         .setNumPointsAttr(TEMP_NUM_POINTS_ATTR)
-        .setMinZoom(7);
+        .setMinZoom(lowZoom.getInt("landcover.minzoom", 7));
     }
   }
 

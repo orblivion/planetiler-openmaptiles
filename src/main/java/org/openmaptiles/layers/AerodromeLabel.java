@@ -43,6 +43,7 @@ import com.onthegomap.planetiler.config.PlanetilerConfig;
 import com.onthegomap.planetiler.expression.MultiExpression;
 import com.onthegomap.planetiler.stats.Stats;
 import com.onthegomap.planetiler.util.Translations;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -61,10 +62,12 @@ public class AerodromeLabel implements
 
   private final MultiExpression.Index<String> classLookup;
   private final Translations translations;
+  private final LowZoomConfig lowZoom;
 
   public AerodromeLabel(Translations translations, PlanetilerConfig config, Stats stats) {
     this.classLookup = FieldMappings.Class.index();
     this.translations = translations;
+    this.lowZoom = LowZoomConfig.get(config);
   }
 
   @Override
@@ -73,9 +76,10 @@ public class AerodromeLabel implements
     boolean important = !nullOrEmpty(element.iata()) && FieldValues.CLASS_INTERNATIONAL.equals(clazz);
     features.centroid(LAYER_NAME)
       .setBufferPixels(BUFFER_SIZE)
-      // Let's make "important" airport labels show up in z6 (though front end should require an
-      // overzoom to see it)
-      .setMinZoom(important ? 6 : 10)
+      // Lower via low-zoom-profile when a client is expected to overzoom from z6.
+      .setMinZoom(important ?
+        lowZoom.getInt("aerodrome_label.minzoom.important", 8) :
+        lowZoom.getInt("aerodrome_label.minzoom.default", 10))
       .putAttrs(OmtLanguageUtils.getNames(element.source().tags(), translations))
       .putAttrs(Utils.elevationTags(element.ele()))
       .setAttr(Fields.IATA, nullIfEmpty(element.iata()))

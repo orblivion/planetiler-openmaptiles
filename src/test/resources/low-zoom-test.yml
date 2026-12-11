@@ -1,0 +1,49 @@
+# Test values for LowZoomConfig and layer integration tests.
+landcover:
+  minzoom: 2
+
+landuse:
+  class:
+    residential:
+      minzoom: 4
+      min_pixel_size: 0.2
+      pixel_tolerance: 0.3
+    industrial:
+      minzoom: 3
+      min_pixel_size: 0.5
+
+place:
+  minzoom:
+    city: 5
+    town: 6
+
+transportation:
+  minzoom:
+    primary: 7
+    rail_main: 8
+
+transportation_name:
+  minzoom:
+    trunk: 9
+
+mountain_peak:
+  minzoom: 10
+
+aeroway:
+  minzoom: 11
+
+aerodrome_label:
+  minzoom:
+    important: 12
+    default: 13
+
+waterway:
+  minzoom:
+    important: 14
+  important:
+    include_canals: true
+  mark_low_zoom: true
+
+water_name:
+  centerline_min_pixel_size_per_char: 0
+  lake_point_min_pixel_size: 4

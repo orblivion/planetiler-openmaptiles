@@ -56,6 +56,7 @@ import com.onthegomap.planetiler.util.ZoomFunction;
 import java.util.List;
 import java.util.Map;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -102,12 +103,20 @@ public class Waterway implements
   private final Translations translations;
   private final PlanetilerConfig config;
   private final Stats stats;
+  private final LowZoomConfig lowZoom;
+  private final boolean includeCanals;
+  private final boolean markLowZoom;
+  private final String lowZoomSubclass;
   private final LongObjectHashMap<AtomicDouble> riverRelationLengths = Hppc.newLongObjectHashMap();
 
   public Waterway(Translations translations, PlanetilerConfig config, Stats stats) {
     this.config = config;
     this.translations = translations;
     this.stats = stats;
+    this.lowZoom = LowZoomConfig.get(config);
+    this.includeCanals = lowZoom.getBoolean("waterway.important.include_canals", false);
+    this.markLowZoom = lowZoom.getBoolean("waterway.mark_low_zoom", false);
+    this.lowZoomSubclass = lowZoom.getString("waterway.low_zoom_subclass", "low-zoom");
   }
 
   private static final ZoomFunction.MeterToPixelThresholds MIN_PIXEL_LENGTHS = ZoomFunction.meterThresholds()
@@ -130,17 +139,17 @@ public class Waterway implements
         default -> null;
       };
       if (zoom != null) {
-        features.line(LAYER_NAME)
+        var line = features.line(LAYER_NAME)
           .setBufferPixels(BUFFER_SIZE)
-          .setAttr(Fields.CLASS, FieldValues.CLASS_RIVER)
-
-          // For osm z6, we show "important" OSM-based rivers on all zoom levels instead of 9
-          // onward so that they show up in z6 tiles. To retain original behavior, in the front
-          // end we set a minzoom of 9 (which applies to overzooming). However, we make an
-          // exception for these Natural Earth based rivers which originally were shown
-          // starting at zoom 4. To do this, we need to mark them somehow.
-          .setAttr("subclass", "low-zoom")
-          .setZoomRange(zoom.min, zoom.max);
+          .setAttr(Fields.CLASS, FieldValues.CLASS_RIVER);
+        // For osm z6, we show "important" OSM-based rivers at z6 as well. To retain original
+        // behavior, in the front end we set a minzoom of 9 (which applies to overzooming).
+        // However, we make an exception for these Natural Earth based rivers which originally
+        // were shown starting at zoom 4. To do this, we mark them when the profile asks for it.
+        if (markLowZoom) {
+          line.setAttr("subclass", lowZoomSubclass);
+        }
+        line.setZoomRange(zoom.min, zoom.max);
       }
     }
   }
@@ -179,17 +188,16 @@ public class Waterway implements
           } catch (GeometryException e) {
             e.log(stats, "waterway_decode", "Unable to get waterway length for " + feature.id());
           }
-          features.line(LAYER_NAME)
+          var line = features.line(LAYER_NAME)
             .setAttr(TEMP_REL_ID_ADDR, relId)
             .setBufferPixels(BUFFER_SIZE)
-            .setAttr(Fields.CLASS, FieldValues.CLASS_RIVER)
-
-            // For osm z6, we show "important" OSM-based rivers on all zoom levels instead of 9
-            // onward so that they show up in z6 tiles. To retain original behavior, in the front
-            // end we set a minzoom of 9 (which applies to overzooming). However, we make an
-            // exception for these rivers which originally were shown starting at zoom 6. To do
-            // this, we need to mark them somehow.
-            .setAttr("subclass", "low-zoom")
+            .setAttr(Fields.CLASS, FieldValues.CLASS_RIVER);
+          // See the Natural Earth river case above. These rivers were already shown from z6, but
+          // the marker lets the client keep the original named-river minzoom for the others.
+          if (markLowZoom) {
+            line.setAttr("subclass", lowZoomSubclass);
+          }
+          line
             .putAttrs(waterway.relation().names())
             .setZoomRange(6, 8)
             .setMinPixelSize(0);
@@ -202,12 +210,14 @@ public class Waterway implements
   public void process(Tables.OsmWaterwayLinestring element, FeatureCollector features) {
     String waterway = element.waterway();
     String name = nullIfEmpty(element.name());
-    boolean important = ("canal".equals(waterway) || "river".equals(waterway)) && name != null;
+    boolean important = name != null &&
+      ("river".equals(waterway) || (includeCanals && "canal".equals(waterway)));
 
-    // Named rivers are "important", and we add canals to this classification as well. We also
-    // change this to zoom 6 instead of 9 so it shows up in osm zoom 6, but then in the front
-    // end we try to limit it to z9 anyway for the overzoom.
-    int minzoom = important ? 6 : CLASS_MINZOOM.getOrDefault(element.waterway(), 14);
+    // Named rivers are "important"; the low-zoom profile can include canals and lower the
+    // minzoom so they are present in z6 tiles for the client to overzoom.
+    int classMinzoom = lowZoom.getInt("waterway.class." + waterway + ".minzoom",
+      CLASS_MINZOOM.getOrDefault(waterway, 14));
+    int minzoom = important ? lowZoom.getInt("waterway.minzoom.important", 9) : classMinzoom;
     features.line(LAYER_NAME)
       .setBufferPixels(BUFFER_SIZE)
       .setAttr(Fields.CLASS, element.waterway())

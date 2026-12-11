@@ -56,6 +56,7 @@ import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.openmaptiles.util.OmtLanguageUtils;
@@ -87,6 +88,7 @@ public class MountainPeak implements
 
   private final Translations translations;
   private final Stats stats;
+  private final LowZoomConfig lowZoom;
   // keep track of areas that prefer feet to meters to set customary_ft=1 (just U.S.)
   private PreparedGeometry unitedStates = null;
   private final AtomicBoolean loggedNoUS = new AtomicBoolean(false);
@@ -94,6 +96,7 @@ public class MountainPeak implements
   public MountainPeak(Translations translations, PlanetilerConfig config, Stats stats) {
     this.translations = translations;
     this.stats = stats;
+    this.lowZoom = LowZoomConfig.get(config);
   }
 
   @Override
@@ -125,7 +128,7 @@ public class MountainPeak implements
             (nullIfEmpty(element.wikipedia()) != null ? 10_000 : 0) +
             (nullIfEmpty(element.name()) != null ? 10_000 : 0)
         )
-        .setMinZoom(7)
+        .setMinZoom(lowZoom.getInt("mountain_peak.minzoom", 7))
         // need to use a larger buffer size to allow enough points through to not cut off
         // any label grid squares which could lead to inconsistent label ranks for a feature
         // in adjacent tiles. postProcess() will remove anything outside the desired buffer.
@@ -149,7 +152,7 @@ public class MountainPeak implements
       .setAttr(Fields.RANK, rank)
       .putAttrs(OmtLanguageUtils.getNames(element.source().tags(), translations))
       .setSortKey(rank)
-      .setMinZoom(13)
+      .setMinZoom(lowZoom.getInt("mountain_peak.line_minzoom", 13))
       .setBufferPixels(100);
   }
 

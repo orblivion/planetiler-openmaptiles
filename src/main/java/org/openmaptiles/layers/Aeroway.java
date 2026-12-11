@@ -39,6 +39,7 @@ import com.onthegomap.planetiler.FeatureCollector;
 import com.onthegomap.planetiler.config.PlanetilerConfig;
 import com.onthegomap.planetiler.stats.Stats;
 import com.onthegomap.planetiler.util.Translations;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 
@@ -54,17 +55,18 @@ public class Aeroway implements
   Tables.OsmAerowayPolygon.Handler,
   Tables.OsmAerowayPoint.Handler {
 
-  public Aeroway(Translations translations, PlanetilerConfig config, Stats stats) {}
+  private final LowZoomConfig lowZoom;
+
+  public Aeroway(Translations translations, PlanetilerConfig config, Stats stats) {
+    this.lowZoom = LowZoomConfig.get(config);
+  }
 
   @Override
   public void process(Tables.OsmAerowayPolygon element, FeatureCollector features) {
     features.polygon(LAYER_NAME)
-      // Let's add all airports to z6 (front end should hide it until we overzoom).
-      // We'd like to filter for "important" (international, has iata code) as in
-      // the AerodromeLabel, but I don't know how to do that here. So the
-      // "unimportant" ones will be unlabeled.
-      .setMinZoom(6)
-      .setMinPixelSize(2)
+      // Lower via low-zoom-profile when a client is expected to overzoom from z6.
+      .setMinZoom(lowZoom.getInt("aeroway.minzoom", 10))
+      .setMinPixelSize(lowZoom.getDouble("aeroway.polygon_min_pixel_size", 2))
       .setAttr(Fields.CLASS, element.aeroway())
       .setAttr(Fields.REF, element.ref());
   }
@@ -72,11 +74,7 @@ public class Aeroway implements
   @Override
   public void process(Tables.OsmAerowayLinestring element, FeatureCollector features) {
     features.line(LAYER_NAME)
-      // Let's add all airports to z6 (front end should hide it until we overzoom).
-      // We'd like to filter for "important" (international, has iata code) as in
-      // the AerodromeLabel, but I don't know how to do that here. So the
-      // "unimportant" ones will be unlabeled.
-      .setMinZoom(6)
+      .setMinZoom(lowZoom.getInt("aeroway.minzoom", 10))
       .setAttr(Fields.CLASS, element.aeroway())
       .setAttr(Fields.REF, element.ref());
   }
@@ -84,11 +82,7 @@ public class Aeroway implements
   @Override
   public void process(Tables.OsmAerowayPoint element, FeatureCollector features) {
     features.point(LAYER_NAME)
-      // Let's add all airports to z6 (front end should hide it until we overzoom).
-      // We'd like to filter for "important" (international, has iata code) as in
-      // the AerodromeLabel, but I don't know how to do that here. So the
-      // "unimportant" ones will be unlabeled.
-      .setMinZoom(6)
+      .setMinZoom(lowZoom.getInt("aeroway.point_minzoom", 14))
       .setAttr(Fields.CLASS, element.aeroway())
       .setAttr(Fields.REF, element.ref());
   }

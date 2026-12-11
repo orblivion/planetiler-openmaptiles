@@ -73,6 +73,7 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 import org.openmaptiles.OpenMapTilesProfile;
+import org.openmaptiles.config.LowZoomConfig;
 import org.openmaptiles.generated.OpenMapTilesSchema;
 import org.openmaptiles.generated.Tables;
 import org.slf4j.Logger;
@@ -183,30 +184,32 @@ public class Transportation implements
   private final boolean z13Paths;
   private final Stats stats;
   private final PlanetilerConfig config;
+  private final LowZoomConfig lowZoom;
   private PreparedGeometry greatBritain = null;
   private PreparedGeometry ireland = null;
 
   public Transportation(Translations translations, PlanetilerConfig config, Stats stats) {
     this.config = config;
     this.stats = stats;
+    this.lowZoom = LowZoomConfig.get(config);
     z13Paths = config.arguments().getBoolean(
       "transportation_z13_paths",
       "transportation(_name) layer: show all paths on z13",
       false
     );
     MINZOOMS = Map.ofEntries(
-      entry(FieldValues.CLASS_PATH, z13Paths ? 13 : 14),
-      entry(FieldValues.CLASS_TRACK, 14),
-      entry(FieldValues.CLASS_SERVICE, 13),
-      entry(FieldValues.CLASS_MINOR, 13),
-      entry(FieldValues.CLASS_RACEWAY, 12),
-      entry(FieldValues.CLASS_TERTIARY, 11),
-      entry(FieldValues.CLASS_BUSWAY, 11),
-      entry(FieldValues.CLASS_BUS_GUIDEWAY, 11),
-      entry(FieldValues.CLASS_SECONDARY, 9),
-      entry(FieldValues.CLASS_PRIMARY, 7),
-      entry(FieldValues.CLASS_TRUNK, 6),
-      entry(FieldValues.CLASS_MOTORWAY, 4)
+      entry(FieldValues.CLASS_PATH, lowZoom.getInt("transportation.minzoom.path", z13Paths ? 13 : 14)),
+      entry(FieldValues.CLASS_TRACK, lowZoom.getInt("transportation.minzoom.track", 14)),
+      entry(FieldValues.CLASS_SERVICE, lowZoom.getInt("transportation.minzoom.service", 13)),
+      entry(FieldValues.CLASS_MINOR, lowZoom.getInt("transportation.minzoom.minor", 13)),
+      entry(FieldValues.CLASS_RACEWAY, lowZoom.getInt("transportation.minzoom.raceway", 12)),
+      entry(FieldValues.CLASS_TERTIARY, lowZoom.getInt("transportation.minzoom.tertiary", 11)),
+      entry(FieldValues.CLASS_BUSWAY, lowZoom.getInt("transportation.minzoom.busway", 11)),
+      entry(FieldValues.CLASS_BUS_GUIDEWAY, lowZoom.getInt("transportation.minzoom.bus_guideway", 11)),
+      entry(FieldValues.CLASS_SECONDARY, lowZoom.getInt("transportation.minzoom.secondary", 9)),
+      entry(FieldValues.CLASS_PRIMARY, lowZoom.getInt("transportation.minzoom.primary", 7)),
+      entry(FieldValues.CLASS_TRUNK, lowZoom.getInt("transportation.minzoom.trunk", 6)),
+      entry(FieldValues.CLASS_MOTORWAY, lowZoom.getInt("transportation.minzoom.motorway", 4))
     );
   }
 
@@ -585,7 +588,7 @@ public class Transportation implements
     }
 
     if (isLink(highway) || isLink(construction)) {
-      minzoom = Math.max(minzoom, 9);
+      minzoom = Math.max(minzoom, lowZoom.getInt("transportation.minzoom.link", 9));
     }
     return minzoom;
   }
@@ -614,15 +617,17 @@ public class Transportation implements
       String service = nullIfEmpty(element.service());
       int minzoom;
       if (service != null) {
-        minzoom = 14;
+        minzoom = lowZoom.getInt("transportation.minzoom.rail_service", 14);
       } else if (FieldValues.SUBCLASS_RAIL.equals(railway)) {
-        minzoom = "main".equals(element.usage()) ? 8 : 10;
+        minzoom = "main".equals(element.usage()) ?
+          lowZoom.getInt("transportation.minzoom.rail_main", 8) :
+          lowZoom.getInt("transportation.minzoom.rail_other", 10);
       } else if (FieldValues.SUBCLASS_NARROW_GAUGE.equals(railway)) {
-        minzoom = 10;
+        minzoom = lowZoom.getInt("transportation.minzoom.rail_narrow_gauge", 10);
       } else if (FieldValues.SUBCLASS_LIGHT_RAIL.equals(railway)) {
-        minzoom = 11;
+        minzoom = lowZoom.getInt("transportation.minzoom.rail_light_rail", 11);
       } else {
-        minzoom = 14;
+        minzoom = lowZoom.getInt("transportation.minzoom.rail_default", 14);
       }
       features.line(LAYER_NAME).setBufferPixels(BUFFER_SIZE)
         .setAttr(Fields.CLASS, clazz)

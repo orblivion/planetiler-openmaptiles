@@ -1,0 +1,104 @@
+# Low-zoom profile for IIAB's z0-z6 OSM vector map.
+#
+# The map is built with --maxzoom=6, but we still want selected features that
+# OpenMapTiles normally first shows above z6 to be present in the z6 tiles so
+# they appear when the client overzooms.  Anything not listed here keeps the
+# normal OpenMapTiles minzoom.
+#
+# Run with:
+#   scripts/build-z6.sh
+# or:
+#   java -jar target/planetiler-openmaptiles-*-with-deps.jar \
+#     --maxzoom=6 --low-zoom-profile=config/low-zoom-z6.yml ...
+
+landcover:
+  # Show OSM forests/grass/etc. at z6 instead of z7.
+  minzoom: 6
+
+landuse:
+  # OSM landuse classes that are allowed to start at z6.  Classes not listed
+  # keep the normal z9 cutoff.  At z6 Planetiler's minimum feature size still
+  # drops small polygons, so this mostly adds large industrial/commercial areas.
+  class:
+    residential:
+      minzoom: 6
+    suburb:
+      minzoom: 6
+    quarter:
+      minzoom: 6
+    neighbourhood:
+      minzoom: 6
+    industrial:
+      minzoom: 6
+      # 1px at z6 is roughly 6 km², so only large sites pass.  Lower this (and
+      # accept a larger file) if you want smaller industrial zones at overzoom.
+      min_pixel_size: 1
+    commercial:
+      minzoom: 6
+      min_pixel_size: 1
+    retail:
+      minzoom: 6
+      min_pixel_size: 1
+    railway:
+      minzoom: 6
+    cemetery:
+      minzoom: 6
+    military:
+      minzoom: 6
+    quarry:
+      minzoom: 6
+
+place:
+  minzoom:
+    # The kiwix style already shows town labels at z6, but the profile default
+    # for unranked city/town points is z7.
+    city: 6
+    town: 6
+
+transportation:
+  minzoom:
+    primary: 6
+    # Secondary roads are a large data increase.  They are enabled here because
+    # the style already draws secondary/tertiary roads from about z6.5.
+    secondary: 6
+    tertiary: 11
+    rail_main: 6
+
+transportation_name:
+  minzoom:
+    motorway: 6
+    # Lowered from z8 so interstate shields have data at z7.
+    trunk: 6
+
+mountain_peak:
+  # Not rendered by the current kiwix style, but cheap to keep for overzoom.
+  minzoom: 6
+
+aeroway:
+  # Runways/taxiways are below 1px at z6 and are still dropped by the size
+  # filter; large aerodrome polygons survive.
+  minzoom: 6
+  point_minzoom: 6
+
+aerodrome_label:
+  minzoom:
+    important: 6
+    default: 10
+
+waterway:
+  minzoom:
+    # Named rivers (and canals, below) are kept in z6 tiles for overzoom.
+    important: 6
+  important:
+    include_canals: true
+  # Marks low-zoom Natural Earth / relation rivers so the client can hide them
+  # below z9 while keeping the original low-zoom behavior.
+  mark_low_zoom: true
+
+water_name:
+  # Multiplier applied to lake-centerline label length.  Set to 0 to remove the
+  # per-name pixel size limit at z6.
+  centerline_min_pixel_size_per_char: 6
+  # Point labels for named lakes.  Lower to 2 to show more lakes, at the cost of
+  # labels appearing earlier than z9.
+  lake_point_min_pixel_size: 128
