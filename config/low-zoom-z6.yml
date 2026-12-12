@@ -47,6 +47,39 @@ landuse:
       minzoom: 6
     quarry:
       minzoom: 6
+    # Classes the Liberty/Kiwix styles color but OpenMapTiles normally starts at
+    # z9.  At z6 the 1px filter keeps only campuses/venues large enough to be
+    # useful when the client overzooms.
+    pitch:
+      minzoom: 6
+      min_pixel_size: 1
+    track:
+      minzoom: 6
+      min_pixel_size: 1
+    hospital:
+      minzoom: 6
+      min_pixel_size: 1
+    school:
+      minzoom: 6
+      min_pixel_size: 1
+    university:
+      minzoom: 6
+      min_pixel_size: 1
+    stadium:
+      minzoom: 6
+      min_pixel_size: 1
+    zoo:
+      minzoom: 6
+      min_pixel_size: 1
+    theme_park:
+      minzoom: 6
+      min_pixel_size: 1
+    playground:
+      minzoom: 6
+      min_pixel_size: 1
+    dam:
+      minzoom: 6
+      min_pixel_size: 1
 
 place:
   minzoom:
@@ -98,7 +131,7 @@ waterway:
 water_name:
   # Multiplier applied to lake-centerline label length.  Set to 0 to remove the
   # per-name pixel size limit at z6.
-  centerline_min_pixel_size_per_char: 6
+  centerline_min_pixel_size_per_char: 2
   # Point labels for named lakes.  Lower to 2 to show more lakes, at the cost of
   # labels appearing earlier than z9.
-  lake_point_min_pixel_size: 128
+  lake_point_min_pixel_size: 2
