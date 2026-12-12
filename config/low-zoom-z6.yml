@@ -95,7 +95,13 @@ transportation:
     # the style already draws secondary/tertiary roads from about z6.5.
     secondary: 6
     tertiary: 11
+    # Most Nigerian rail lines are not tagged usage=main, so rail_main alone
+    # only leaves a handful in the z6 tiles.  Include the rest of the standard
+    # gauge network for overzoom; narrow/light rail is cheap too.
     rail_main: 6
+    rail_other: 6
+    rail_narrow_gauge: 6
+    rail_light_rail: 6
 
 transportation_name:
   minzoom:
